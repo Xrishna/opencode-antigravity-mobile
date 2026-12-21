@@ -4,6 +4,7 @@ import io.github.eslamasabry.oc.core.domain.capabilities.ServerCapabilities
 import io.github.eslamasabry.oc.feature.chat.presentation.ChatPlace
 import io.github.eslamasabry.oc.feature.chat.presentation.ChatPresenter
 import io.github.eslamasabry.oc.ui.routes.AppRoute
+import io.github.eslamasabry.oc.ui.routes.LinuxRoute
 import io.github.eslamasabry.oc.ui.routes.ProjectsRoute
 import io.github.eslamasabry.oc.ui.routes.SearchRoute
 import io.github.eslamasabry.oc.ui.routes.ServerIntegrationPage
@@ -11,6 +12,7 @@ import io.github.eslamasabry.oc.ui.routes.ServerIntegrationRoute
 import io.github.eslamasabry.oc.ui.routes.ServerSettingsRoute
 import io.github.eslamasabry.oc.ui.routes.SettingsRoute
 import io.github.eslamasabry.oc.ui.routes.TerminalRoute
+import io.github.eslamasabry.oc.ui.routes.UsageRoute
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,6 +48,8 @@ class S24CommandPlacesTest {
                 ServerSettingsRoute(p),
                 SettingsRoute.ReportProblem,
                 SettingsRoute.Target("settings-appearance"),
+                UsageRoute.Hub(),
+                LinuxRoute.Storage,
             ),
             nav.opened.toList(),
         )

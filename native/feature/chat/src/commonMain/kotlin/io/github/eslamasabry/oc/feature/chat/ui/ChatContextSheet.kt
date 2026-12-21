@@ -127,13 +127,12 @@ internal fun ChatLiveTelemetryStrip(
             )
         }
     val speedLabel = speed?.let { stringResource(Res.string.telemetryStripSpeed, Numbers.decimal(it, 1)) }
+    val ttftForStrip = lastTiming?.firstTokenMs ?: lastTiming?.serverFirstTokenMs
     val timingLabel =
         when {
             elapsedMs != null -> stringResource(Res.string.telemetryStripElapsed, formatDuration(elapsedMs))
-            lastTiming?.firstTokenMs != null ->
-                stringResource(Res.string.telemetryStripTtft, formatDuration(lastTiming.firstTokenMs))
-            lastTiming?.serverFirstTokenMs != null ->
-                stringResource(Res.string.telemetryStripTtft, formatDuration(lastTiming.serverFirstTokenMs))
+            ttftForStrip != null ->
+                stringResource(Res.string.telemetryStripTtft, formatDuration(ttftForStrip))
             lastTiming != null && lastTiming.totalMs > 0L ->
                 stringResource(Res.string.telemetryStripElapsed, formatDuration(lastTiming.totalMs))
             else -> null

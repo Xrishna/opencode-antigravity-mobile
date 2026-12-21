@@ -238,7 +238,7 @@ jobs:
       - name: Verdict inputs in the log (read back when GitHub refuses artifact downloads)
         if: ${{ always() && inputs.lane == 'candidate' }}
         run: bash tool/ci/verdict_log.sh reports
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && inputs.lane == 'candidate' }}
         with:
           name: report-candidate-plan
@@ -291,7 +291,7 @@ jobs:
       - name: Verdict inputs in the log (read back when GitHub refuses artifact downloads)
         if: always()
         run: bash tool/ci/verdict_log.sh reports
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-compile
@@ -403,7 +403,7 @@ jobs:
       - name: Verdict inputs in the log (read back when GitHub refuses artifact downloads)
         if: always()
         run: bash tool/ci/verdict_log.sh reports
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-test-${{ matrix.shard }}
@@ -412,7 +412,7 @@ jobs:
           if-no-files-found: ignore
       - name: Upload JUnit XML test reports
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports-${{ matrix.shard }}
           path: native/**/build/test-results/**/*.xml
@@ -420,7 +420,7 @@ jobs:
           if-no-files-found: ignore
       - name: Upload HTML test reports on failure
         if: ${{ steps.gradle.outcome == 'failure' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports-html-${{ matrix.shard }}
           path: native/**/build/reports/tests/
@@ -464,7 +464,7 @@ jobs:
           python3 -I -c "import json,sys; json.dump({'files': len(open(sys.argv[1]).read().split())}, open('native/reports/record.json','w'))" "$RUNNER_TEMP/files.txt"
           cp "$RUNNER_TEMP/ci-goldens.tgz" native/reports/
           { echo "### Recorded goldens"; echo; echo "$(wc -l < "$RUNNER_TEMP/files.txt") images. Download artifact \`ci-goldens\`, then from the repo root: \`tar xzf ci-goldens.tgz\`."; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ci-goldens
@@ -474,7 +474,7 @@ jobs:
       - name: Verdict inputs in the log (read back when GitHub refuses artifact downloads)
         if: always()
         run: bash tool/ci/verdict_log.sh reports
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-record
@@ -536,7 +536,7 @@ jobs:
       - name: Upload APK
         # Only on request (apk=true or apk_only), on master and on tags: a quick lane's 100 MB APK was 93% of a day's artifacts.
         if: ${{ inputs.apk == true || inputs.apk_only == true || github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-previewBenchmark-apk
           path: |
@@ -548,7 +548,7 @@ jobs:
         # The PC's phone-sync timer (phone-sync.sh on the maintainer PC) polls for this artifact name. Dispatch with
         # apk_only=true after each merge into native/next: the commits carry [skip ci], so a push does not trigger.
         if: ${{ github.ref == 'refs/heads/native/next' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-next-apk
           path: native/androidApp/build/outputs/apk/**/*.apk
@@ -571,7 +571,7 @@ jobs:
       - name: Verdict inputs in the log (read back when GitHub refuses artifact downloads)
         if: always()
         run: bash tool/ci/verdict_log.sh reports
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-apk
@@ -623,7 +623,7 @@ jobs:
           git status --porcelain --untracked-files=all -- 'native/*/src/desktopTest/goldens/*' 'native/*/*/src/desktopTest/goldens/*' | cut -c4- > "$RUNNER_TEMP/changed-goldens.txt" || true
           mkdir -p native/reports
           if [ -s "$RUNNER_TEMP/changed-goldens.txt" ]; then tar czf native/reports/goldens-custom.tgz -T "$RUNNER_TEMP/changed-goldens.txt"; cat "$RUNNER_TEMP/changed-goldens.txt" >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-goldens-custom
@@ -649,7 +649,7 @@ jobs:
       - name: Verdict inputs in the log (read back when GitHub refuses artifact downloads)
         if: always()
         run: bash tool/ci/verdict_log.sh reports
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-custom
@@ -661,7 +661,7 @@ jobs:
           retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: ignore
       # The JUnit XML files of the custom run, so every class's duration can be measured after passing runs too.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-junit-custom
@@ -706,7 +706,7 @@ jobs:
       - name: Verdict inputs in the log (read back when GitHub refuses artifact downloads)
         if: always()
         run: bash tool/ci/verdict_log.sh reports
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-detekt
@@ -772,7 +772,7 @@ jobs:
       - name: Verdict inputs in the log (read back when GitHub refuses artifact downloads)
         if: always()
         run: bash tool/ci/verdict_log.sh reports
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-android-unit
@@ -783,7 +783,7 @@ jobs:
           if-no-files-found: ignore
       - name: Upload Android unit JUnit XML reports
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports-android-unit-xml
           path: native/**/build/test-results/**/*.xml
@@ -791,7 +791,7 @@ jobs:
           if-no-files-found: ignore
       - name: Android unit and picture evidence
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports-android-unit
           path: |
@@ -889,7 +889,7 @@ jobs:
           fi
           echo "dir=$out" >> "$GITHUB_OUTPUT"
       - name: Upload the unsigned arm64 APK
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: owner-unsigned-arm64-${{ steps.req.outputs.code }}
           path: ${{ steps.collect.outputs.dir }}/arm64-v8a.apk
@@ -897,7 +897,7 @@ jobs:
           if-no-files-found: error
       - name: Upload the other unsigned APKs (only when asked)
         if: ${{ contains(steps.req.outputs.abis, 'x86_64') || contains(steps.req.outputs.abis, 'universal') }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: owner-unsigned-others-${{ steps.req.outputs.code }}
           path: |
@@ -907,7 +907,7 @@ jobs:
           if-no-files-found: ignore
       - name: Upload the R8 mapping (only when asked)
         if: ${{ steps.req.outputs.mapping == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: owner-mapping-${{ steps.req.outputs.code }}
           path: ${{ steps.collect.outputs.dir }}/mapping.txt.gz
@@ -1093,7 +1093,7 @@ jobs:
           # FAIL (1) reds the run on every branch, work branches included, so a run whose own summary says FAIL never
           # reads green. The individual jobs stay continue-on-error on work branches, so every shard still reports.
           exit "$rc"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ci-verdict

@@ -1,0 +1,211 @@
+name: Build ARM64 APK & Publish Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arm64-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compute dynamic version & package ID
+        id: meta
+        run: |
+          set -euo pipefail
+          RUN_NUM="${{ github.run_number }}"
+          VERSION_NAME="3.1.${RUN_NUM}"
+          VERSION_CODE="$((10220 + RUN_NUM))"
+          APP_ID="io.github.xrishna.opencode_antigravity.b${RUN_NUM}"
+          TAG="v${VERSION_NAME}+${VERSION_CODE}"
+          {
+            echo "version_name=${VERSION_NAME}"
+            echo "version_code=${VERSION_CODE}"
+            echo "app_id=${APP_ID}"
+            echo "tag=${TAG}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Build meta: ${VERSION_NAME} (${VERSION_CODE}) · package ${APP_ID}"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Install Android SDK 37.1 & build-tools 37.0.0
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > native/local.properties
+
+      - name: Fetch vendored hash-pinned artifacts
+        run: native/tools/vendor/fetch.sh
+
+      - name: Configure release signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          KEYSTORE: ${{ runner.temp }}/fork-release.p12
+          KEY_PROPERTIES: ${{ runner.temp }}/fork-key.properties
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Using repository RELEASE_* signing keystore."
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"
+          else
+            echo "No RELEASE_* secrets configured; generating ephemeral PKCS12 keystore for side-by-side install."
+            STORE_PASSWORD="$(openssl rand -hex 24)"
+            KEY_PASSWORD="$STORE_PASSWORD"
+            KEY_ALIAS="opencode_antigravity_ci"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -storetype PKCS12 \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$STORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD" \
+              -dname "CN=OpenCode Antigravity Mobile, O=Xrishna, C=US" > /dev/null 2>&1
+          fi
+          printf '%s\n' \
+            "storeFile=$KEYSTORE" \
+            "storePassword=$STORE_PASSWORD" \
+            "keyAlias=$KEY_ALIAS" \
+            "keyPassword=$KEY_PASSWORD" \
+            > "$KEY_PROPERTIES"
+
+      - name: Build ARM64 release APK
+        env:
+          OC_KEY_PROPERTIES: ${{ runner.temp }}/fork-key.properties
+          OC_DYNAMIC_APP_ID: ${{ steps.meta.outputs.app_id }}
+          OC_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          OC_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          OC_ARM64_ONLY: "true"
+          OC_FORK_RELEASE: "true"
+        working-directory: native
+        run: |
+          set -euo pipefail
+          if [ -n "${JAVA_HOME_21_X64:-}" ]; then
+            export JAVA_HOME="$JAVA_HOME_21_X64"
+          fi
+          ./gradlew --console=plain \
+            "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
+            :androidApp:assembleSwitchRelease \
+            -Poc.publicRelease=true \
+            -PocDynamicAppId="$OC_DYNAMIC_APP_ID" \
+            -PocVersionCode="$OC_VERSION_CODE" \
+            -PocVersionName="$OC_VERSION_NAME" \
+            -PocArm64Only=true \
+            -PocForkRelease=true
+
+      - name: Delete temporary signing files
+        if: always()
+        run: rm -f "${{ runner.temp }}/fork-release.p12" "${{ runner.temp }}/fork-key.properties"
+
+      - name: Collect APK, checksums, and release notes
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          APP_ID: ${{ steps.meta.outputs.app_id }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release-out"
+          mkdir -p "$out"
+          src="native/androidApp/build/outputs/apk/switch/release"
+          apk="$(find "$src" -maxdepth 1 -name '*arm64-v8a*.apk' | head -n 1)"
+          if [ -z "$apk" ]; then
+            apk="$(find "$src" -maxdepth 1 -name '*.apk' | head -n 1)"
+          fi
+          if [ -z "$apk" ]; then
+            echo "::error::No release APK produced under $src"
+            ls -la "$src" || true
+            exit 1
+          fi
+          dest_apk="$out/opencode-antigravity-${VERSION_NAME}-${VERSION_CODE}-arm64-v8a.apk"
+          cp "$apk" "$dest_apk"
+
+          mapping="$(find native/androidApp/build/outputs/mapping -name mapping.txt | head -n 1 || true)"
+          if [ -n "$mapping" ]; then
+            cp "$mapping" "$out/mapping-${VERSION_NAME}-${VERSION_CODE}.txt"
+          fi
+
+          (cd "$out" && sha256sum ./*.apk | sed 's# \./# #' > SHA256SUMS)
+          SHA="$(awk '{print $1}' "$out/SHA256SUMS")"
+
+          # Build categorized release notes from docs/releases/latest.md + recent commits
+          NOTES="$out/RELEASE_NOTES.md"
+          {
+            echo "# OpenCode Antigravity Mobile ${VERSION_NAME} (build ${VERSION_CODE})"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| **Package ID** | \`${APP_ID}\` |"
+            echo "| **Version** | \`${VERSION_NAME}\` (\`${VERSION_CODE}\`) |"
+            echo "| **ABI** | \`arm64-v8a\` |"
+            echo "| **APK SHA-256** | \`${SHA}\` |"
+            echo ""
+            echo "> Note: Every build uses a unique Android package ID so builds can be installed side-by-side without signature conflicts."
+            echo ""
+            if [ -f docs/releases/latest.md ]; then
+              cat docs/releases/latest.md
+              echo ""
+            fi
+            echo "## Recent Commits"
+            echo ""
+            git log -n 15 --pretty=format:"- %s (\`%h\`)" || true
+            echo ""
+          } > "$NOTES"
+
+          cat "$NOTES"
+          cat "$out/SHA256SUMS"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: opencode-antigravity-arm64-${{ steps.meta.outputs.version_name }}-${{ steps.meta.outputs.version_code }}
+          path: ${{ runner.temp }}/release-out/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release-out"
+          apk="$(find "$out" -maxdepth 1 -name '*.apk' | head -n 1)"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$apk" "$out/SHA256SUMS" --clobber
+            gh release edit "$TAG" --notes-file "$out/RELEASE_NOTES.md" --latest
+          else
+            gh release create "$TAG" "$apk" "$out/SHA256SUMS" \
+              --target "${{ github.sha }}" \
+              --title "OpenCode Antigravity Mobile ${VERSION_NAME} (build ${VERSION_CODE})" \
+              --notes-file "$out/RELEASE_NOTES.md" \
+              --latest
+          fi

@@ -29,7 +29,6 @@ import io.github.eslamasabry.oc.core.data.kv.PrefValue
 import io.github.eslamasabry.oc.core.data.kv.bool
 import io.github.eslamasabry.oc.engine.connection.ConnectionRegistry
 import io.github.eslamasabry.oc.engine.integrations.usage.AntigravityQuotaSnapshot
-import io.github.eslamasabry.oc.engine.usage.UsageCalendar
 import io.github.eslamasabry.oc.feature.agents.hub.PhoneAgents
 import io.github.eslamasabry.oc.protocol.paseo.gateway.PaseoGateway
 import io.github.eslamasabry.oc.ui.design.color.StatusTone
@@ -368,7 +367,7 @@ internal fun AntigravityHubContent(
                     KitSurfacePanel(modifier = Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.S3.dp)) {
                             KitStatusLine(
-                                text =
+                                message =
                                     stringResource(
                                         when (helperStatus) {
                                             HelperStatus.Running -> Res.string.antigravityHelperStatusRunning
@@ -718,15 +717,15 @@ private fun mapModelCards(
     nowMs: Long,
     timezone: String?,
 ): List<KitQuotaModelCardUi> {
-    val zone = timezone?.takeIf { it.isNotBlank() && UsageCalendar.isReadable(it) }
+    val zone = timezone?.takeIf { it.isNotBlank() }
     val descriptions = snapshot.groups.associate { it.name to it.description }
     return snapshot.modelQuotas.map { m ->
         val resetText = formatResetText(m.resetsAt, nowMs)
         val exactReset =
             m.resetsAt?.toEpochMilliseconds()?.let { at ->
-                zone?.let { z -> UsageCalendar.stamp(at, z) }
+                formatLocalTimestamp(at, zone)
             }?.let { stamp ->
-                stringResource(Res.string.s9LimitsResetsAt, m.windowLabel, "${stamp.day} ${stamp.clock}")
+                stringResource(Res.string.s9LimitsResetsAt, m.windowLabel, stamp)
             }
         val weeklyReset = m.weeklyResetsAt?.let { formatResetText(it, nowMs) }
         KitQuotaModelCardUi(
@@ -769,6 +768,15 @@ private fun formatResetText(resetsAt: Instant?, nowMs: Long): String {
 
 private fun formatCredit(value: Double): String =
     if (value == value.toLong().toDouble()) value.toLong().toString() else "%.1f".format(value)
+
+private fun formatLocalTimestamp(epochMs: Long, timezoneId: String?): String? =
+    runCatching {
+        val formatter = java.text.SimpleDateFormat("MMM d HH:mm", java.util.Locale.getDefault())
+        if (!timezoneId.isNullOrBlank()) {
+            formatter.timeZone = java.util.TimeZone.getTimeZone(timezoneId)
+        }
+        formatter.format(java.util.Date(epochMs))
+    }.getOrNull()
 
 private fun formatBytes(bytes: Long): String =
     when {

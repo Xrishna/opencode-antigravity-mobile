@@ -38,8 +38,9 @@ import io.github.eslamasabry.oc.ui.kit.KitButtonRole
 import io.github.eslamasabry.oc.ui.kit.KitText
 import io.github.eslamasabry.oc.ui.kit.action.KitIconButton
 import io.github.eslamasabry.oc.ui.kit.foundation.KitEnabled
-import io.github.eslamasabry.oc.ui.kit.foundation.KitGlyph
 import io.github.eslamasabry.oc.ui.kit.foundation.KitSurfacePanel
+import io.github.eslamasabry.oc.ui.kit.icon.KitIcon
+import io.github.eslamasabry.oc.ui.kit.icon.KitIconSize
 import io.github.eslamasabry.oc.ui.kit.icon.KitIcons
 import io.github.eslamasabry.oc.ui.kit.motion.KitMotion
 import io.github.eslamasabry.oc.ui.kit.motion.lap
@@ -227,7 +228,11 @@ private fun HeroCard(
                             .background(colors.accent.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        KitGlyph(KitIcons.sparkle, colors.accent, 22.dp)
+                        KitIcon(
+                            icon = KitIcons.sparkle,
+                            size = KitIconSize.Medium,
+                            tone = TextTone.Accent,
+                        )
                     }
                     Column(Modifier.weight(1f)) {
                         KitText(title, role = TypeRole.Headline, tone = TextTone.Primary, maxLines = 1)

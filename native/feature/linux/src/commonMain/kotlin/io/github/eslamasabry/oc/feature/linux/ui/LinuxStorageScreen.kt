@@ -20,6 +20,8 @@ import io.github.eslamasabry.oc.ui.design.color.StatusTone
 import io.github.eslamasabry.oc.ui.design.type.TypeRole
 import io.github.eslamasabry.oc.ui.kit.*
 import io.github.eslamasabry.oc.ui.kit.KitText
+import io.github.eslamasabry.oc.ui.kit.content.storage.KitStorageBreakdownPanel
+import io.github.eslamasabry.oc.ui.kit.content.storage.KitStorageSliceUi
 import io.github.eslamasabry.oc.ui.kit.foundation.KitLineAction
 import io.github.eslamasabry.oc.ui.kit.frame.KitScreen
 import io.github.eslamasabry.oc.ui.kit.frame.KitScreenWidth
@@ -55,6 +57,11 @@ import io.github.eslamasabry.oc.ui.words.res.linuxMgrMeasuring
 import io.github.eslamasabry.oc.ui.words.res.linuxMgrStorageTitle
 import io.github.eslamasabry.oc.ui.words.res.linuxMgrStorageTotal
 import io.github.eslamasabry.oc.ui.words.res.linuxStorageScanLog
+import io.github.eslamasabry.oc.ui.words.res.storageBreakdownCleanable
+import io.github.eslamasabry.oc.ui.words.res.storageBreakdownProtected
+import io.github.eslamasabry.oc.ui.words.res.storageBreakdownShare
+import io.github.eslamasabry.oc.ui.words.res.storageBreakdownSubtitle
+import io.github.eslamasabry.oc.ui.words.res.storageBreakdownTitle
 import io.github.eslamasabry.oc.ui.words.res.termuxStorageBytesB
 import io.github.eslamasabry.oc.ui.words.res.termuxStorageBytesGb
 import io.github.eslamasabry.oc.ui.words.res.termuxStorageBytesKb
@@ -99,11 +106,6 @@ public fun LinuxStorageScreen(state: LinuxStorageUi, actions: LinuxStorageAction
                     )
             } else {
             // No early return out of this block: the rest of the page is the else branch.
-            KitText(
-                stringResource(Res.string.linuxMgrStorageTotal, storageSize(state.report.total)),
-                modifier = Modifier.padding(horizontal = LocalKitTokens.current.gutter.dp),
-                role = TypeRole.Headline,
-            )
             state.problem?.let { problem ->
                 KitErrorNotice(
                     title = stringResource(Res.string.linuxMgrLoadFailedTitle),
@@ -132,31 +134,32 @@ public fun LinuxStorageScreen(state: LinuxStorageUi, actions: LinuxStorageAction
                 KitNotice(message = it.words(), tone = StatusTone.Failure, dismiss = dismiss)
             }
             state.report?.let { report ->
-                KitRowGroup(leadingTiles = true) {
-                    LinuxStorageCategory.entries.forEach { category ->
-                        KitRow(
-                            title = category.title(),
-                            leading =
-                                KitRowLeading.Glyph(
-                                    when (category) {
-                                        LinuxStorageCategory.Base -> KitIcons.computer
-                                        LinuxStorageCategory.Packages -> KitIcons.`package`
-                                        LinuxStorageCategory.Tools -> KitIcons.tools
-                                        LinuxStorageCategory.Agents -> KitIcons.agent
-                                        LinuxStorageCategory.Projects -> KitIcons.folders
-                                        LinuxStorageCategory.Temp -> KitIcons.clock
-                                    }
-                                ),
-                            supporting = category.detail(),
-                            supportingMaxLines = 2,
-                            trailing =
-                                KitRowTrailing.Value(
-                                    storageSize(report.of(category)),
-                                    chevron = false,
-                                ),
+                val totalBytes = report.total.coerceAtLeast(1L)
+                val slices =
+                    LinuxStorageCategory.entries.mapIndexed { index, category ->
+                        val bytes = report.of(category)
+                        KitStorageSliceUi(
+                            id = category.name,
+                            label = category.title(),
+                            sizeLabel = storageSize(bytes),
+                            bytes = bytes,
+                            fraction = (bytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f),
+                            detail = category.detail(),
+                            protected = category in LinuxStorage.protectedCategories,
+                            colorIndex = index,
                         )
                     }
-                }
+                val shareTemplate = stringResource(Res.string.storageBreakdownShare)
+                KitStorageBreakdownPanel(
+                    title = stringResource(Res.string.storageBreakdownTitle),
+                    subtitle = stringResource(Res.string.storageBreakdownSubtitle),
+                    totalLabel = storageSize(report.total),
+                    slices = slices,
+                    protectedLabel = stringResource(Res.string.storageBreakdownProtected),
+                    cleanableLabel = stringResource(Res.string.storageBreakdownCleanable),
+                    shareFormatter = { pct -> shareTemplate.replace("%1\$d", pct.toString()) },
+                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+                )
                 val offered =
                     LinuxStorage.cleanups.filter {
                         (state.cleanable[it.id] ?: 0L) >= 1024L || state.cleaning == it.id

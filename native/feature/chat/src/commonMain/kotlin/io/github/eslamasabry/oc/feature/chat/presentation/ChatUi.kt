@@ -558,6 +558,8 @@ public enum class ChatPlace {
     ServerStatus,
     Diagnostics,
     Appearance,
+    Quotas,
+    Storage,
 }
 
 /** Stage of the one-time first-reply footer ask. */

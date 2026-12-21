@@ -36,13 +36,23 @@ Open **Usage › Antigravity** (now the default tab, available even without an a
 - Cleanly stops the foreground service, cancels notifications, closes live server/helper sockets, stops all built-in Linux services & OpenCode, removes the Recents task, and terminates the entire app process so the next launch starts completely from scratch — **keeping all chats, profiles, and sign-ins intact**.
 - Offers both **Kill app** and **Kill & restart**.
 
-### 4. Material 3 Expressive UI, Motion & Shared Elements
+### 4. Live Chat Telemetry & Power-User Slash Commands
+Directly above the composer in every active chat:
+- **Live Telemetry Strip:** animated context window gauge (`%` and `used/limit`), live output generation speed (`tok/s`), token counts (`↑in ↓out`), TTFT / elapsed duration, estimated cost, git branch pill, quick **Antigravity quotas** shortcut, and a one-tap **Compact** chip when context is `>= 80%`.
+- **Telemetry Detail Sheet:** tap the strip or run `/telemetry` to inspect input, output, reasoning, cache read/write, **cache hit ratio %**, generation speed, TTFT, last turn duration, turn counts, server totals/cost, and a one-tap **Compact context now** button.
+- **Claude Code / Codex / Antigravity Commands:** `/quotas` (per-model limits & helper hub), `/telemetry` (live stats), `/storage` (visual disk breakdown & cleanups), plus `effort`/`reasoning` aliases on `/variants` and `permissions`/`mode` aliases on `/approvals`.
+
+### 5. Visual Storage Breakdown & Safe Cache Cleanup
+- **Linux Storage Manager** and the **Usage › Antigravity** storage quick card show **what is actually consuming disk space**: total hero card, animated multi-segment proportional stacked bar, color-coded `%` legend, **largest-first** category/folder breakdown, and `Protected` vs `Cleanable` badges.
+- Safe cleanup covers apt caches, npm/pip/uv/Go/Yarn/pnpm/node-gyp/Playwright caches, old temp files/logs, and unused Paseo agent versions — **never touching projects, sign-ins, or settings**.
+
+### 6. Material 3 Expressive UI, Motion & Shared Elements
 - **Expressive Spatial Springs:** Added M3 Expressive spatial spring specs (`ζ = 0.78`) while keeping color/alpha effects strictly critically damped (`ζ = 1.0`).
 - **Shared Element Transitions:** Upgraded `KitGrow` container transforms and `kitMorph` card-to-sheet morphs to expressive spatial springs (respecting `Calm` and `Off` motion settings).
 - **M3 Expressive Shape Scale:** Aligned `MaterialBridge` corner radii to `8 / 12 / 16 / 24 / 32 dp`.
 - **Animated Wavy Quota Bars:** Expressive RTL-safe wavy fill with low-quota attention tinting and ambient loop gating (`KitMotion.state.ambientLoops`).
 
-### 5. Automated ARM64 Builds & Dynamic Package Name
+### 7. Automated ARM64 Builds & Dynamic Package Name
 - GitHub Actions workflow [`.github/workflows/build-arm64-release.yml`](.github/workflows/build-arm64-release.yml) runs on every push to `main` (and manual dispatch).
 - Builds **only `arm64-v8a`** with R8 shrinking/obfuscation, native 16 KB alignment checks, and dynamic launcher shortcuts.
 - Assigns a new package ID (`io.github.xrishna.opencode_antigravity.b<run_number>`) and incremented `versionCode` on every build.

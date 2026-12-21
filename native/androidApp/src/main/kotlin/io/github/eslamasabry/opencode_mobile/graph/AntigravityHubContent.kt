@@ -40,6 +40,8 @@ import io.github.eslamasabry.oc.ui.kit.KitAction
 import io.github.eslamasabry.oc.ui.kit.KitButton
 import io.github.eslamasabry.oc.ui.kit.KitButtonRole
 import io.github.eslamasabry.oc.ui.kit.KitText
+import io.github.eslamasabry.oc.ui.kit.content.storage.KitStorageBreakdownPanel
+import io.github.eslamasabry.oc.ui.kit.content.storage.KitStorageSliceUi
 import io.github.eslamasabry.oc.ui.kit.content.usage.KitAntigravityQuotaPanel
 import io.github.eslamasabry.oc.ui.kit.content.usage.KitQuotaHeroUi
 import io.github.eslamasabry.oc.ui.kit.content.usage.KitQuotaModelCardUi
@@ -63,6 +65,7 @@ import io.github.eslamasabry.oc.ui.kit.status.KitStatusLine
 import io.github.eslamasabry.oc.ui.kit.theme.LocalKitTokens
 import io.github.eslamasabry.oc.ui.routes.AgentsRoute
 import io.github.eslamasabry.oc.ui.routes.AppNavigator
+import io.github.eslamasabry.oc.ui.routes.LinuxRoute
 import io.github.eslamasabry.oc.ui.words.res.Res
 import io.github.eslamasabry.oc.ui.words.res.antigravityArtifactsClose
 import io.github.eslamasabry.oc.ui.words.res.antigravityArtifactsEmpty
@@ -113,6 +116,14 @@ import io.github.eslamasabry.oc.ui.words.res.s9LimitsResetPassed
 import io.github.eslamasabry.oc.ui.words.res.s9LimitsResetsAt
 import io.github.eslamasabry.oc.ui.words.res.s9LimitsResetsIn
 import io.github.eslamasabry.oc.ui.words.res.s9LimitsResetsUnderMinute
+import io.github.eslamasabry.oc.ui.words.res.storageBreakdownCleanable
+import io.github.eslamasabry.oc.ui.words.res.storageBreakdownProtected
+import io.github.eslamasabry.oc.ui.words.res.storageBreakdownShare
+import io.github.eslamasabry.oc.ui.words.res.storageOpenManager
+import io.github.eslamasabry.oc.ui.words.res.storageQuickCardSubtitle
+import io.github.eslamasabry.oc.ui.words.res.storageQuickCardTitle
+import io.github.eslamasabry.oc.ui.words.res.storageQuickEmpty
+import io.github.eslamasabry.oc.ui.words.res.storageQuickScan
 import io.github.eslamasabry.opencode_mobile.BuiltinLinux
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
@@ -127,6 +138,12 @@ private data class ArtifactItem(
     val name: String,
     val folder: String,
     val sizeBytes: Long,
+)
+
+private data class FolderUsageItem(
+    val path: String,
+    val label: String,
+    val bytes: Long,
 )
 
 private enum class HelperStatus {
@@ -168,6 +185,8 @@ internal fun AntigravityHubContent(
     var autoContinue by remember { mutableStateOf(true) }
     var artifacts by remember { mutableStateOf<List<ArtifactItem>>(emptyList()) }
     var scanningArtifacts by remember { mutableStateOf(false) }
+    var topFolders by remember { mutableStateOf<List<FolderUsageItem>>(emptyList()) }
+    var scanningStorage by remember { mutableStateOf(false) }
     var openedArtifact by remember { mutableStateOf<Pair<String, String>?>(null) }
     var killConfirmOpen by remember { mutableStateOf(false) }
 
@@ -221,6 +240,38 @@ internal fun AntigravityHubContent(
         }
     }
 
+    suspend fun loadTopFolders() {
+        scanningStorage = true
+        try {
+            topFolders =
+                withContext(dispatchers.io) {
+                    runCatching {
+                        val linux = BuiltinLinux.get(app)
+                        if (!linux.installed) return@runCatching emptyList()
+                        val script =
+                            "du -sk -x /root/projects /root/.cache /root/.npm /home/oc/.cache " +
+                                "/home/oc/.local /home/oc/.oc-profiles /opt /var/cache/apt /tmp " +
+                                "2>/dev/null | sort -rn | head -n 8"
+                        val res = linux.run(script, timeoutSeconds = 12, logOutput = false)
+                        if (res.exitCode != 0 && res.output.isBlank()) return@runCatching emptyList()
+                        res.output.lineSequence()
+                            .mapNotNull { line ->
+                                val parts = line.trim().split(Regex("\\s+"), limit = 2)
+                                if (parts.size != 2) return@mapNotNull null
+                                val kb = parts[0].toLongOrNull() ?: return@mapNotNull null
+                                if (kb <= 0L) return@mapNotNull null
+                                val path = parts[1].trim()
+                                val label = path.substringAfterLast('/').ifBlank { path }
+                                FolderUsageItem(path, label, kb * 1024L)
+                            }
+                            .toList()
+                    }.getOrDefault(emptyList())
+                }
+        } finally {
+            scanningStorage = false
+        }
+    }
+
     fun refreshAll() {
         if (refreshing) return
         refreshing = true
@@ -229,6 +280,7 @@ internal fun AntigravityHubContent(
                 loadHelperStatus()
                 phoneUsage.refreshAntigravityQuotas()
                 loadArtifacts()
+                loadTopFolders()
             } finally {
                 refreshing = false
             }
@@ -269,6 +321,7 @@ internal fun AntigravityHubContent(
             refreshAll()
         } else {
             loadArtifacts()
+            loadTopFolders()
         }
     }
 
@@ -489,6 +542,101 @@ internal fun AntigravityHubContent(
                                     },
                                 )
                             }
+                        }
+                    }
+                    Spacer(Modifier.height(Space.S2.dp))
+                }
+            }
+
+            item(key = "storage") {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(Space.S2.dp),
+                ) {
+                    if (topFolders.isEmpty()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+                            verticalArrangement = Arrangement.spacedBy(Space.S2.dp),
+                        ) {
+                            KitSectionLabel(text = stringResource(Res.string.storageQuickCardTitle), margin = 0.dp)
+                            KitSurfacePanel(modifier = Modifier.fillMaxWidth()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(Space.S2.dp)) {
+                                    KitText(
+                                        text = stringResource(Res.string.storageQuickEmpty),
+                                        role = TypeRole.Secondary,
+                                        tone = TextTone.Secondary,
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(Space.S2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(Space.S2.dp),
+                                    ) {
+                                        KitButton(
+                                            label = stringResource(Res.string.storageQuickScan),
+                                            onClick = { scope.launch { loadTopFolders() } },
+                                            role = KitButtonRole.Primary,
+                                            icon = KitIcons.storage,
+                                            working = scanningStorage,
+                                            enabled = if (scanningStorage) KitEnabled.Disabled(doneMsg) else KitEnabled.Enabled,
+                                        )
+                                        KitButton(
+                                            label = stringResource(Res.string.storageOpenManager),
+                                            onClick = { nav.open(LinuxRoute.Storage) },
+                                            role = KitButtonRole.Secondary,
+                                            icon = KitIcons.folders,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val totalBytes = topFolders.sumOf { it.bytes }.coerceAtLeast(1L)
+                        val shareTemplate = stringResource(Res.string.storageBreakdownShare)
+                        val slices =
+                            topFolders.mapIndexed { idx, folder ->
+                                val isProtected =
+                                    folder.path.startsWith("/root/projects") ||
+                                        folder.path.startsWith("/home/oc/.oc-profiles") ||
+                                        folder.path.startsWith("/home/oc/.local") ||
+                                        folder.path.startsWith("/opt")
+                                KitStorageSliceUi(
+                                    id = folder.path,
+                                    label = folder.label,
+                                    sizeLabel = formatBytes(folder.bytes),
+                                    bytes = folder.bytes,
+                                    fraction = (folder.bytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f),
+                                    detail = folder.path,
+                                    protected = isProtected,
+                                    colorIndex = idx,
+                                )
+                            }
+                        KitStorageBreakdownPanel(
+                            title = stringResource(Res.string.storageQuickCardTitle),
+                            subtitle = stringResource(Res.string.storageQuickCardSubtitle),
+                            totalLabel = formatBytes(totalBytes),
+                            slices = slices,
+                            protectedLabel = stringResource(Res.string.storageBreakdownProtected),
+                            cleanableLabel = stringResource(Res.string.storageBreakdownCleanable),
+                            shareFormatter = { pct -> shareTemplate.replace("%1\$d", pct.toString()) },
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+                            horizontalArrangement = Arrangement.spacedBy(Space.S2.dp),
+                            verticalArrangement = Arrangement.spacedBy(Space.S2.dp),
+                        ) {
+                            KitButton(
+                                label = stringResource(Res.string.storageQuickScan),
+                                onClick = { scope.launch { loadTopFolders() } },
+                                role = KitButtonRole.Secondary,
+                                icon = KitIcons.retry,
+                                working = scanningStorage,
+                                enabled = if (scanningStorage) KitEnabled.Disabled(doneMsg) else KitEnabled.Enabled,
+                            )
+                            KitButton(
+                                label = stringResource(Res.string.storageOpenManager),
+                                onClick = { nav.open(LinuxRoute.Storage) },
+                                role = KitButtonRole.Primary,
+                                icon = KitIcons.storage,
+                            )
                         }
                     }
                     Spacer(Modifier.height(Space.S2.dp))

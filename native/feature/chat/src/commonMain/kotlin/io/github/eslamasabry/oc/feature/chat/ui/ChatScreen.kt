@@ -758,7 +758,10 @@ public fun ChatScreen(
                     )
             },
             header = header,
-            onContext = facts.context?.let { { contextOpen = true } },
+            onContext =
+                if (facts.context != null || facts.results.values.any { it.timing != null } || header?.state?.serverCost != null) {
+                    { contextOpen = true }
+                } else null,
             timestamps =
                 onToggleTimestamps?.let { toggle -> transcriptDisplay.timestampsVisible to toggle },
             onEditor =
@@ -1146,6 +1149,30 @@ public fun ChatScreen(
                             // stands in its place while the conversation loads (owner 2026-11-14: the page lost its
                             // shape and showed nothing), so the person sees where they will type; Send waits for the
                             // load (ComposerChrome.loading). The could-not-load page has none.
+                            if (state.phase == ChatPhase.Live) {
+                                ChatLiveTelemetryStrip(
+                                    facts = facts,
+                                    totals =
+                                        facts.context?.let {
+                                            ContextTotals(
+                                                header?.state?.serverCost,
+                                                header?.state?.serverTokens,
+                                                it.sheet.sessionCost,
+                                            )
+                                        },
+                                    running = state.live != null,
+                                    branch = header?.state?.branch,
+                                    onOpenDetails = { contextOpen = true },
+                                    onCompact =
+                                        if (state.capabilities.compact &&
+                                            state.live == null &&
+                                            state.rows.any { it is io.github.eslamasabry.oc.engine.transcript.state.PromptRow }
+                                        ) actions::compactRequested
+                                        else null,
+                                    onOpenQuotas = { actions.openPlace(ChatPlace.Quotas) },
+                                    modifier = Modifier.chatPane(),
+                                )
+                            }
                             if (state.phase == ChatPhase.Live || state.phase == ChatPhase.Loading)
                               CompositionLocalProvider(
                                   LocalReplyHint provides replyHint,
@@ -1396,6 +1423,14 @@ public fun ChatScreen(
                     facts.context?.let {
                         ContextTotals(header?.state?.serverCost, header?.state?.serverTokens, it.sheet.sessionCost)
                     },
+                    facts = facts,
+                    running = state.live != null,
+                    onCompact =
+                        if (state.capabilities.compact &&
+                            state.live == null &&
+                            state.rows.any { it is io.github.eslamasabry.oc.engine.transcript.state.PromptRow }
+                        ) actions::compactRequested
+                        else null,
                 ) {
                     contextOpen = false
                 }

@@ -1168,6 +1168,8 @@ public class CodexGateway(
             listening = false
             retry?.cancel()
             retry = null
+            recovering?.cancel()
+            recovering = null
         }
     }
 
@@ -1221,6 +1223,7 @@ public class CodexGateway(
                 return
             }
             recoveryDegraded = false
+            retryAttempt = 0
             connectedAtMs = nowMs()
             emitState(StreamStatus.Connected)
         } catch (e: CodexException) {
@@ -1244,6 +1247,8 @@ public class CodexGateway(
             locationEpoch++
             retry?.cancel()
             retry = null
+            recovering?.cancel()
+            recovering = null
             sessions.clear()
             approvals.clear()
             resumed.clear()

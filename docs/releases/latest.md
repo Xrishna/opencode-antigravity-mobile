@@ -1,52 +1,54 @@
 ## Added
+- **Live Chat Telemetry Strip (`KitChatTelemetryStrip`):**
+  - Compact Material 3 Expressive strip placed directly above the chat composer, showing live pulsing status, **context window gauge** (with animated fill bar and warning/critical tones), **live generation speed (`tok/s`)**, **token counts (`↑in ↓out`)**, **TTFT / elapsed turn duration**, **estimated cost**, **git branch pill**, a quick **Antigravity quotas pill**, and a one-tap **Compact** chip when context reaches `>= 80%` while idle.
+  - Collects `FactsClock.nowMs` strictly inside the strip so 1 Hz ticking never recomposes the transcript list.
+- **Expanded Live Telemetry Detail Sheet (`KitSessionTelemetryPanel`):**
+  - Tapping the strip or running `/telemetry` opens the full breakdown of input, output, reasoning, cache read/write tokens, **cache hit ratio %**, generation speed (`tok/s`), TTFT, last turn duration, user/reply message count, server totals/cost, and a one-tap **Compact context now** button.
+- **Visual Storage Breakdown & Top Folders (`KitStorageBreakdownPanel`):**
+  - Upgraded **Linux Storage Manager** with a total hero card, **animated multi-segment proportional stacked bar**, color-coded percentage legend pills, and **largest-first** category cards with animated bars and `Protected` vs `Cleanable` badges.
+  - Added a **Linux storage quick card** inside **Usage › Antigravity** that scans the top space-consuming folders (`/root/projects`, `/root/.cache`, `/root/.npm`, `/home/oc/.cache`, `/home/oc/.local`, `/home/oc/.oc-profiles`, `/opt`, `/var/cache/apt`, `/tmp`) and links directly to the Storage Manager.
+- **Claude Code / Codex / Antigravity Slash Commands:**
+  - `/quotas` (aliases: `antigravity`, `limits`, `usage-hub`) — jump straight to Antigravity per-model quotas & Hub.
+  - `/telemetry` (aliases: `stats`, `speed`, `tokens`, `cost`) — open live token, speed, cache, and latency telemetry sheet.
+  - `/storage` (aliases: `disk`, `cleanup`, `cache`) — open the Linux Storage Breakdown & safe cleanup manager.
+  - Added `effort` / `reasoning` aliases to `/variants` and `permissions` / `mode` aliases to `/approvals`.
 - **Antigravity Desktop Control Center (Usage › Antigravity):**
-  - Per-model usage & quota dashboard styled after Antigravity Desktop with Gemini, Claude/GPT, and other model groups, plan tier pill, account email, prompt/flow credits (when reported), remaining %, reset countdowns, shared-pool vs dedicated badges, and expandable 5-hour & weekly details.
-  - **Agent Helper Controls & Diagnostics:** live helper running/stopped status, Start/Wake helper, Restart helper, Clear stale lock & restart, Check agents/sign-in, and Open Agents Hub button.
-  - **Auto-continue background commands toggle** (persisted across launches and applied live to Paseo gateways).
-  - **Workspace Artifacts browser:** read-only viewer for Antigravity plans, walkthroughs, reports, and diffs under `.gemini/antigravity-cli/brain`.
+  - Per-model usage & quota dashboard, Agent Helper diagnostics & controls (wake, restart, clear stale lock, check agents, auto-continue toggle), read-only Workspace Artifacts viewer, and quick Kill Switch.
 - **Whole-App Kill Switch & Cold Restart:**
-  - Available in **Settings › This app › Kill & restart app** (searchable via `kill`, `restart`, `shutdown`, `force stop`, `cold start`) and inside **Usage › Antigravity**.
-  - Stops the foreground background service, cancels notifications, closes live server/helper connections, stops all built-in Linux services & OpenCode, removes the task, and terminates the entire app process so the next launch starts completely from scratch — while keeping chats, profiles, and sign-ins intact.
-  - Confirmation sheet offers both **Kill app** and **Kill & restart**.
+  - Stops background service, cancels notifications, closes live connections, stops built-in Linux services & OpenCode, removes the task, and terminates the entire app process while keeping chats, profiles, and sign-ins intact.
 - **Automated ARM64 Release Pipeline:**
-  - GitHub Actions workflow (`build-arm64-release.yml`) builds signed `arm64-v8a` APKs with a unique package ID per build (`io.github.xrishna.opencode_antigravity.b<run_number>`), generates SHA-256 checksums, and publishes categorized GitHub Releases automatically.
+  - Publishes signed `arm64-v8a` APKs with dynamic `applicationId` (`io.github.xrishna.opencode_antigravity.b<run_number>`), SHA-256 checksums, and categorized release notes on every CI build.
 
 ## Fixed
-- **Repeated "connecting" loops after restart/idle:**
-  - Added monotonic ping/pong zombie-socket detection (`PONG_TIMEOUT_MS = 35s`) in `PaseoTransport` so dead half-open WebSockets are immediately recycled instead of hanging forever.
-  - Wired `PaseoGateway.onHelperDisconnected` to automatically wake the local phone agent helper (15s cooldown) on disconnect instead of spinning forever on a stopped helper.
-  - Fixed `HelperJoins` unbounded `work.join()` deadlock when a start attempt times out (now cancels and joins with a 5s bound).
-  - Fixed stale `recovering` job retention and added `RECOVERY_LIST_TIMEOUT_MS = 30s` and clean backoff reset on successful recovery.
-  - Added one-shot secret refresh retry on authentication failure when a rotated password source exists.
-  - Fixed `FakeDaemon` in tests to respond `{"type":"pong"}` to `{"type":"ping"}`.
-- **First prompt frequently failing / timing out:**
-  - Raised cold-start `HELLO_TIMEOUT_MS` (8s -> 20s), `providerWarmupAttempts` (8 -> 20, ~30s budget), `GATE_BUDGET_MS` (30s -> 60s), and `ANNOUNCE_GRACE_MS` (3s -> 5s), plus transient retry with forced provider recheck.
-- **Stop vs auto-continue race:**
-  - Fixed `PaseoStream` clearing `stopAsked` before checking `continueLeftRunning`, so manually stopped runs stay stopped instead of auto-resuming.
-  - Added guards in `PaseoAgentContinue` respecting `autoContinueBackgroundCommands`, `stopAsked`, `awaitingTurn`, and `turnActive`.
-- **Antigravity quota probe coupling:**
-  - Fixed `PhoneUsageReader.read()` returning early before probing the Antigravity CLI when the Paseo helper is stopped, missing a secret, or timed out.
+- **CI compile fix (`KitAntigravityQuotaPanel`):** Replaced `internal` `KitGlyph(...)` calls with public `KitIcon(icon = KitIcons.sparkle, size = KitIconSize.Medium, tone = TextTone.Accent)`.
+- **Paseo idle reconnect regression fix (`PaseoTransport`):** Gated JSON `"ping"` zombie-socket timeout drops on confirmed daemon JSON `"pong"` support (`daemonSupportsJsonPong`), preventing healthy idle sockets guarded by RFC-6455 WebSocket pings from being disconnected every 35 seconds.
+- **Codex reconnect backoff & cleanup fixes (`CodexGateway`):**
+  - Reset `retryAttempt = 0` upon reaching `StreamStatus.Connected` so reconnect delays do not stay stuck at 16s permanently after earlier drops.
+  - Cancelled any active `recovering` coroutine cleanly in `stopListening()` and `close()`.
+- **Core Round 1 reliability fixes:**
+  - Auto-wake local phone agent helper on disconnect (`onHelperDisconnected`, 15s cooldown).
+  - Bounded `HelperJoins` `work.join()` cancellation (5s), raised cold-start handshake/warmup/gate/announce budgets, added auth refresh retry, preserved manual Stop against auto-continue, and decoupled Antigravity CLI quota probing from helper status.
 
 ## Enhanced
-- **Material 3 Expressive UI, Motion & Shared Elements:**
-  - Added M3 Expressive spatial spring tokens (`EXPRESSIVE_SPATIAL_ZETA = 0.78`, fast/default/slow stiffnesses) while keeping effect transitions strictly critically damped (`ζ = 1.0`).
-  - Upgraded `KitGrow` container transforms and `kitMorph` card-to-sheet morphs to use expressive spatial springs (honoring `Calm` and `Off` reduced motion).
-  - Refined `MaterialBridge` shape corner scale (`8 / 12 / 16 / 24 / 32 dp`).
-  - Added animated RTL-safe wavy progress indicator mode and low-quota warning tinting to `KitLimitBar`, with ambient wave loops strictly gated on `KitMotion.state.ambientLoops`.
-  - Created `KitAntigravityQuotaPanel` following `:ui:kit-content` and `KitOnly` architecture rules.
+- **Expanded Safe Developer Cache Cleanups (`LinuxStorage`):**
+  - Added safe cleanup coverage for Go build caches, Yarn, pnpm, node-gyp, and Playwright caches under `/root/.cache` and `/home/oc/.cache`, keeping all protected paths (`projects`, sign-ins, settings, `.claude`, `.codex`, `.oc-profiles`, `.paseo`, `.config`, `.ssh`, `/opt`, `/usr`, `/etc`) strictly untouched.
+  - Updated `safe_path()` whitelist inside `CLEANUP_GUARD` to match every added tool cache path.
+- **Material 3 Expressive UI & Motion:**
+  - Added M3 Expressive spatial spring tokens (`EXPRESSIVE_SPATIAL_ZETA = 0.78`), upgraded `KitGrow`/`kitMorph` shared element transitions, refined `MaterialBridge` shape corners (`8 / 12 / 16 / 24 / 32 dp`), and added animated RTL-safe wavy quota bars with ambient loop gating.
 - **Antigravity CLI Quota Parsing:**
-  - Upgraded `AntigravityQuotaClient` to try `agy -p /usage --output-format json` first and fall back to `agy usage --json`, parsing both legacy and newer JSON shapes, plan tier, account email, prompt/flow credits, and per-group model lists without inventing numbers.
-  - Increased CLI probe timeout from 20s to 35s.
-  - Raised `PASEO_CONTINUE_MAX` from 3 to 8 for longer multi-step background tasks.
+  - Dual CLI fallback (`agy -p /usage --output-format json` -> `agy usage --json`) with 35s probe timeout and richer plan/credit/group metadata parsing.
 
 ## Upgraded
-- Dynamic launcher shortcut XML generation (`GenerateDynamicShortcuts`) so home-screen shortcuts always target the build's dynamic `applicationId`.
-- Dynamic `applicationId`, `versionCode`, `versionName`, `-PocArm64Only`, and `-PocForkRelease` build flags in Gradle convention plugin and `:androidApp`.
+- Dynamic launcher shortcut XML generation (`GenerateDynamicShortcuts`) for per-build `applicationId`.
+- Dynamic `applicationId`, `versionCode`, `versionName`, `-PocArm64Only`, and `-PocForkRelease` build flags.
+- `ChatContextSheet` now opens whenever **any** telemetry exists (context, timing, tokens, or cost), not only when a model context limit is reported.
 
 ## Changed
-- Usage Hub now opens directly on the **Antigravity** tab alongside **Limits**, **Cost**, and **Plans**, remaining usable even when no OpenCode server is connected.
+- **Usage Hub** opens directly on **Antigravity** and stays usable even with zero connected OpenCode servers.
+- **Linux Storage Manager** categories are sorted largest-first with exact `%` shares and visual stacked bars.
 - Repository links in Settings point to `Xrishna/opencode-antigravity-mobile`.
 
 ## Removed
-- Removed hard-coded restriction preventing the Usage Hub from rendering Antigravity CLI controls when no remote/OpenCode server was live.
+- Removed restriction hiding the Antigravity Usage Hub when no server is connected.
 - Removed upstream-only signing lineage lock when building with `-PocForkRelease=true`.
+- Removed old flat un-sorted category list in `LinuxStorageScreen` in favor of `KitStorageBreakdownPanel`.

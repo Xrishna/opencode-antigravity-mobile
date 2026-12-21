@@ -81,6 +81,7 @@ public class PaseoTransport(
     private var passwordRefreshedOnAuthFail = false
     private var lastInboundMark: TimeSource.Monotonic.ValueTimeMark = TimeSource.Monotonic.markNow()
     private var awaitingPong = false
+    private var daemonSupportsJsonPong = false
     private var lastPingMark: TimeSource.Monotonic.ValueTimeMark = TimeSource.Monotonic.markNow()
 
     /** Bumped on every connect and every loss; a request stamped with an older epoch is stale. */
@@ -181,6 +182,7 @@ public class PaseoTransport(
         ready = handshake
         lastInboundMark = TimeSource.Monotonic.markNow()
         awaitingPong = false
+        daemonSupportsJsonPong = false
         reader = scope.launch { readLoop(myEpoch, opened) }
         try {
             sendRaw(helloFrame(), myEpoch)
@@ -194,7 +196,10 @@ public class PaseoTransport(
                     delay(KEEPALIVE_MS)
                     if (myEpoch != epoch || isClosed) return@launch
                     val silentForMs = lastInboundMark.elapsedNow().inWholeMilliseconds
-                    if (awaitingPong &&
+                    // Only drop idle sockets on missed JSON pong if this daemon confirmed JSON pong support;
+                    // RFC-6455 WebSocket ping/pong inside BoundedWsSession already guards daemons that omit it.
+                    if (daemonSupportsJsonPong &&
+                        awaitingPong &&
                         lastPingMark.elapsedNow().inWholeMilliseconds >= PONG_TIMEOUT_MS &&
                         silentForMs >= PONG_TIMEOUT_MS
                     ) {
@@ -443,7 +448,10 @@ public class PaseoTransport(
                 (if (decoded != null) decoded.value else PaseoWireJson.parseToJsonElement(frame))
                     as? JsonObject ?: throw SerializationException()
             when (json["type"].stringOrNull()) {
-                "pong",
+                "pong" -> {
+                    daemonSupportsJsonPong = true
+                    return
+                }
                 "ping" -> return
                 "hello.rejected" -> {
                     helloRejection = rejectionFailure(json["reason"])

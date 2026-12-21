@@ -184,14 +184,32 @@ oc_du() { for p in "$@"; do [ -e "$p" ] && printf '::du %s %s\n' "$(du -sk -x "$
     private fun measure(paths: List<String>) =
         "$DU_LINE\noc_du ${paths.joinToString(" ")}\nexit 0\n"
 
+    /** Categories that hold OS binaries, active agents, or user projects and are never wiped here. */
+    public val protectedCategories: Set<LinuxStorageCategory> =
+        setOf(
+            LinuxStorageCategory.Base,
+            LinuxStorageCategory.Agents,
+            LinuxStorageCategory.Projects,
+        )
+
     private val toolCachePaths =
         listOf(
             "/root/.npm/_cacache",
             "/root/.npm/_logs",
             "/root/.cache/pip",
             "/root/.cache/uv",
+            "/root/.cache/go-build",
+            "/root/.cache/yarn",
+            "/root/.cache/pnpm",
+            "/root/.cache/node-gyp",
+            "/root/.cache/ms-playwright",
             "/home/oc/.cache/pip",
             "/home/oc/.cache/uv",
+            "/home/oc/.cache/go-build",
+            "/home/oc/.cache/yarn",
+            "/home/oc/.cache/pnpm",
+            "/home/oc/.cache/node-gyp",
+            "/home/oc/.cache/ms-playwright",
         )
 
     private const val PASEO_DIR = "/home/oc/.local/share/oc-paseo"
@@ -308,7 +326,7 @@ if printf '%s\n' "$processes" | grep -Eiq '(GradleDaemon|gradle-launcher|[f]lutt
 safe_path() {
   case "$1" in *[!A-Za-z0-9_./-]*|*..*|*/|/) return 1 ;; esac
   case "$1" in
-    /var/cache/apt/archives/*.deb|/root/.npm/_cacache/*|/root/.npm/_logs/*|/root/.cache/pip/*|/root/.cache/uv/*|/home/oc/.cache/pip/*|/home/oc/.cache/uv/*|/tmp/*|/var/tmp/*|/var/log/*|/home/oc/.local/share/oc-paseo/*) ;;
+    /var/cache/apt/archives/*.deb|/root/.npm/_cacache/*|/root/.npm/_logs/*|/root/.cache/pip/*|/root/.cache/uv/*|/root/.cache/go-build/*|/root/.cache/yarn/*|/root/.cache/pnpm/*|/root/.cache/node-gyp/*|/root/.cache/ms-playwright/*|/home/oc/.cache/pip/*|/home/oc/.cache/uv/*|/home/oc/.cache/go-build/*|/home/oc/.cache/yarn/*|/home/oc/.cache/pnpm/*|/home/oc/.cache/node-gyp/*|/home/oc/.cache/ms-playwright/*|/tmp/*|/var/tmp/*|/var/log/*|/home/oc/.local/share/oc-paseo/*) ;;
     *) return 1 ;;
   esac
   safe_parents "$1"

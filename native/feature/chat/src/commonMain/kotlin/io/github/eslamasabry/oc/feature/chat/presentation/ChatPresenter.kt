@@ -1635,6 +1635,8 @@ public class ChatPresenter(
                 ChatPlace.Diagnostics -> io.github.eslamasabry.oc.ui.routes.SettingsRoute.ReportProblem
                 ChatPlace.Appearance ->
                     io.github.eslamasabry.oc.ui.routes.SettingsRoute.Target("settings-appearance")
+                ChatPlace.Quotas -> io.github.eslamasabry.oc.ui.routes.UsageRoute.Hub()
+                ChatPlace.Storage -> io.github.eslamasabry.oc.ui.routes.LinuxRoute.Storage
             }
         nav.open(route)
     }

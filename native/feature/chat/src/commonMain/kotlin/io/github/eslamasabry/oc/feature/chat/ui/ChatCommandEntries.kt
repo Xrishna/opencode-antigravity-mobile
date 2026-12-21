@@ -93,6 +93,12 @@ import io.github.eslamasabry.oc.ui.words.res.commandSheetApprovalsDescription
 import io.github.eslamasabry.oc.ui.words.res.chatUiCompose
 import io.github.eslamasabry.oc.ui.words.res.chatUiHideTimestamps
 import io.github.eslamasabry.oc.ui.words.res.chatUiShowTimestamps
+import io.github.eslamasabry.oc.ui.words.res.cmdQuotasBody
+import io.github.eslamasabry.oc.ui.words.res.cmdQuotasTitle
+import io.github.eslamasabry.oc.ui.words.res.cmdStorageBody
+import io.github.eslamasabry.oc.ui.words.res.cmdStorageTitle
+import io.github.eslamasabry.oc.ui.words.res.cmdTelemetryBody
+import io.github.eslamasabry.oc.ui.words.res.cmdTelemetryTitle
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -190,6 +196,9 @@ internal fun rememberChatCommandEntries(
             export = stringResource(Res.string.chatUiExportTranscript) to stringResource(Res.string.chatUiSaveTheConversationAsAMarkdownFile),
             note = stringResource(Res.string.sessionNoteTitle) to stringResource(Res.string.commandSheetNoteDescription),
             approvals = stringResource(Res.string.approvalsUiMenu) to stringResource(Res.string.commandSheetApprovalsDescription),
+            quotas = stringResource(Res.string.cmdQuotasTitle) to stringResource(Res.string.cmdQuotasBody),
+            telemetry = stringResource(Res.string.cmdTelemetryTitle) to stringResource(Res.string.cmdTelemetryBody),
+            storage = stringResource(Res.string.cmdStorageTitle) to stringResource(Res.string.cmdStorageBody),
         )
     val transcript = header?.let { rememberTranscriptActs(it.actions) }
     val hasPrompt = state.rows.any { it is io.github.eslamasabry.oc.engine.transcript.state.PromptRow }
@@ -216,7 +225,9 @@ internal fun rememberChatCommandEntries(
         if (caps.agents)
             add(more.entry("agents", more.agents, modelGroup, KitIcons.swap, listOf("agent"), onChooseModel))
         if (caps.serverCatalog)
-            add(more.entry("variants", more.variants, modelGroup, KitIcons.idea, emptyList(), onChooseModel))
+            add(more.entry("variants", more.variants, modelGroup, KitIcons.idea, listOf("effort", "reasoning"), onChooseModel))
+        add(more.entry("quotas", more.quotas, serverGroup, KitIcons.sparkle, listOf("antigravity", "limits", "usage-hub")) { actions.openPlace(ChatPlace.Quotas) })
+        add(more.entry("storage", more.storage, serverGroup, KitIcons.storage, listOf("disk", "cleanup", "cache")) { actions.openPlace(ChatPlace.Storage) })
         add(more.entry("mcps", more.mcps, serverGroup, KitIcons.tools, listOf("mcp")) { actions.openPlace(ChatPlace.McpServers) })
         add(more.entry("connect", more.connect, serverGroup, KitIcons.tools, emptyList()) { actions.openPlace(ChatPlace.Providers) })
         add(more.entry("skills", more.skills, serverGroup, KitIcons.tools, emptyList()) { actions.openPlace(ChatPlace.Skills) })
@@ -228,8 +239,10 @@ internal fun rememberChatCommandEntries(
         add(ChatCommandEntry("diff", "diff", diffTitle, diffBody, current, KitIcons.review, listOf("changes"), actions::openChanges))
         if (onRename != null)
             add(ChatCommandEntry("rename", "rename", renameTitle, renameBody, current, KitIcons.edit, emptyList(), onRename))
-        if (onContext != null)
+        if (onContext != null) {
             add(more.entry("context", more.context, current, KitIcons.layers, listOf("usage"), onContext))
+            add(more.entry("telemetry", more.telemetry, current, KitIcons.speed, listOf("stats", "speed", "tokens", "cost"), onContext))
+        }
         // The header's ⋯ menu is the truth for what this conversation can share, fork and copy.
         val menu = header?.state?.menu.orEmpty()
         val choose: (HeaderAction) -> () -> Unit = { a -> { header?.actions?.choose(a) } }
@@ -249,7 +262,7 @@ internal fun rememberChatCommandEntries(
             add(more.entry("note", more.note, current, KitIcons.edit, emptyList(), note::openNote))
         }
         header?.approval?.takeIf { caps.approvals && it.state.offered }?.let { slot ->
-            add(more.entry("approvals", more.approvals, current, KitIcons.checklist, emptyList(), slot.actions::openApprovalMenu))
+            add(more.entry("approvals", more.approvals, current, KitIcons.checklist, listOf("permissions", "mode"), slot.actions::openApprovalMenu))
         }
         add(ChatCommandEntry("timeline", "timeline", timelineTitle, timelineBody, current, KitIcons.timeline, emptyList(), actions::openTimeline))
         add(ChatCommandEntry("find", "find", timelineTitle, null, current, KitIcons.search, listOf("search"), onFind))
@@ -315,6 +328,9 @@ private class MoreWords(
     val export: Pair<String, String>,
     val note: Pair<String, String>,
     val approvals: Pair<String, String>,
+    val quotas: Pair<String, String>,
+    val telemetry: Pair<String, String>,
+    val storage: Pair<String, String>,
 ) {
     fun entry(
         slash: String,
